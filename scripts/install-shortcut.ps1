@@ -1,31 +1,18 @@
-param(
-    [string]$AppDir = '',
-    [string]$Name = 'Dict 离线翻译'
-)
 $ErrorActionPreference = 'Stop'
-$root = (Resolve-Path "$PSScriptRoot\..").Path
-if (-not $AppDir) { $AppDir = Join-Path $root 'dist\DictPortable' }
-$AppDir = (Resolve-Path $AppDir).Path
-$target = Join-Path $AppDir 'DictClient.exe'
-$icon = Join-Path $AppDir 'dict.ico'
-if (-not (Test-Path -LiteralPath $target)) { throw "找不到客户端：$target，请先运行 package-windows.ps1" }
-if (-not (Test-Path -LiteralPath $icon)) { throw "找不到图标：$icon" }
+$root = Split-Path -Parent $PSScriptRoot
+$exe = Join-Path $root 'dist\Dict.exe'
+if (-not (Test-Path -LiteralPath $exe)) {
+    throw "未找到 dist\Dict.exe，请先运行 scripts\build.ps1。"
+}
 
 $desktop = [Environment]::GetFolderPath('Desktop')
-$shortcutPath = Join-Path $desktop ($Name + '.lnk')
-$ws = New-Object -ComObject WScript.Shell
-$sc = $ws.CreateShortcut($shortcutPath)
-$sc.TargetPath = $target
-$sc.WorkingDirectory = $AppDir
-$sc.IconLocation = "$icon,0"
-$sc.Description = 'Dict 离线翻译客户端（关闭窗口即停止全部服务）'
-$sc.WindowStyle = 1
-$sc.Save()
+$shortcutPath = Join-Path $desktop 'Dict 翻译.lnk'
+$shell = New-Object -ComObject WScript.Shell
+$shortcut = $shell.CreateShortcut($shortcutPath)
+$shortcut.TargetPath = $exe
+$shortcut.WorkingDirectory = (Join-Path $root 'dist')
+$shortcut.IconLocation = ($exe + ',0')
+$shortcut.Description = 'Dict 轻量个人翻译工具（日文 / 英文 → 中文）'
+$shortcut.Save()
 
-# Refresh shell icon cache for the updated shortcut without restarting Explorer.
-$ie = Join-Path $env:WINDIR 'System32\ie4uinit.exe'
-if (Test-Path $ie) { Start-Process -FilePath $ie -ArgumentList '-show' -WindowStyle Hidden -Wait }
-
-Write-Host "桌面快捷方式已更新：$shortcutPath" -ForegroundColor Green
-Write-Host "  目标：$target"
-Write-Host "  图标：$icon"
+Write-Host "桌面快捷方式已创建：$shortcutPath"

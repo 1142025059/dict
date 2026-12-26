@@ -1,17 +1,10 @@
-# Local runtime and downloaded weights
-.runtime/
-.venv/
-models/
-data/
+# Build output
 dist/
-*.exe
-*.log
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.mypy_cache/
+bin/
+obj/
 
-# Local secrets / per-user overrides
-config.json
-.env
-config.local.json
+# Local IDE / user files
+.vs/
+*.user
+*.suo
+*.log

@@ -1,8 +1,0 @@
-.git
-.venv
-.runtime
-models
-data
-dist
-*.exe
-deploy/.env
