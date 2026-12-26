@@ -1,0 +1,17 @@
+{
+  "listen": "127.0.0.1:8787",
+  "open_browser": true,
+  "models_dir": "models",
+  "data_dir": "data",
+  "python_path": "",
+  "hf_endpoints": ["https://hf-mirror.com", "https://huggingface.co"],
+  "inference_urls": [],
+  "auto_download": true,
+  "max_text_chars": 20000,
+  "max_concurrent": 32,
+  "intra_threads": 2,
+  "beam_size": 4,
+  "batch_size": 8,
+  "batch_wait_ms": 20,
+  "low_memory": false
+}

@@ -1,0 +1,17 @@
+# Local runtime and downloaded weights
+.runtime/
+.venv/
+models/
+data/
+dist/
+*.exe
+*.log
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Local secrets / per-user overrides
+config.json
+.env
+config.local.json

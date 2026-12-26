@@ -1,0 +1,12 @@
+{
+  "listen": "0.0.0.0:8787",
+  "open_browser": false,
+  "api_key": "replace-with-a-long-random-string",
+  "inference_urls": [
+    "http://127.0.0.1:8765"
+  ],
+  "worker_token": "replace-with-internal-worker-token",
+  "auto_download": false,
+  "max_concurrent": 64,
+  "rate_per_second": 5
+}

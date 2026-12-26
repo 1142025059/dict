@@ -1,0 +1,78 @@
+# Multi-user deployment: stateless Go gateway + two resident CTranslate2 CPU workers.
+# Before starting:
+#   cp deploy/.env.example deploy/.env
+#   edit DICT_API_KEY and DICT_WORKER_TOKEN (use long random values)
+# Then run from repository root:
+#   docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
+
+services:
+  worker-1:
+    build:
+      context: ..
+      dockerfile: deploy/worker.Dockerfile
+    environment:
+      DICT_WORKER_TOKEN: ${DICT_WORKER_TOKEN:?set DICT_WORKER_TOKEN}
+      DICT_MODELS_DIR: /models
+      DICT_INTRA_THREADS: ${DICT_INTRA_THREADS:-2}
+      DICT_BATCH_SIZE: ${DICT_BATCH_SIZE:-8}
+      DICT_BATCH_WAIT_MS: ${DICT_BATCH_WAIT_MS:-20}
+      DICT_BEAM_SIZE: ${DICT_BEAM_SIZE:-4}
+      DICT_HF_ENDPOINTS: ${DICT_HF_ENDPOINTS:-https://huggingface.co,https://hf-mirror.com}
+    volumes:
+      - mt-models:/models
+    restart: unless-stopped
+    cpus: ${WORKER_CPUS:-2.0}
+    deploy:
+      resources:
+        limits:
+          memory: 900M
+
+  worker-2:
+    build:
+      context: ..
+      dockerfile: deploy/worker.Dockerfile
+    environment:
+      DICT_WORKER_TOKEN: ${DICT_WORKER_TOKEN:?set DICT_WORKER_TOKEN}
+      DICT_MODELS_DIR: /models
+      DICT_INTRA_THREADS: ${DICT_INTRA_THREADS:-2}
+      DICT_BATCH_SIZE: ${DICT_BATCH_SIZE:-8}
+      DICT_BATCH_WAIT_MS: ${DICT_BATCH_WAIT_MS:-20}
+      DICT_BEAM_SIZE: ${DICT_BEAM_SIZE:-4}
+      DICT_HF_ENDPOINTS: ${DICT_HF_ENDPOINTS:-https://huggingface.co,https://hf-mirror.com}
+    volumes:
+      - mt-models:/models
+    restart: unless-stopped
+    cpus: ${WORKER_CPUS:-2.0}
+    deploy:
+      resources:
+        limits:
+          memory: 900M
+
+  gateway:
+    build:
+      context: ..
+      dockerfile: deploy/gateway.Dockerfile
+    ports:
+      - "${PUBLIC_PORT:-8787}:8787"
+    environment:
+      DICT_LISTEN: 0.0.0.0:8787
+      DICT_OPEN_BROWSER: "false"
+      DICT_API_KEY: ${DICT_API_KEY:?set DICT_API_KEY}
+      DICT_WORKER_TOKEN: ${DICT_WORKER_TOKEN:?set DICT_WORKER_TOKEN}
+      DICT_INFERENCE_URLS: http://worker-1:8765,http://worker-2:8765
+      DICT_MAX_CONCURRENT: ${DICT_MAX_CONCURRENT:-32}
+      DICT_MAX_TEXT_CHARS: ${DICT_MAX_TEXT_CHARS:-20000}
+      DICT_REQUEST_TIMEOUT_SECONDS: "180"
+      # Set to your user rate limit per second per IP; 0 disables gateway-level limit.
+      DICT_RATE_PER_SECOND: ${DICT_RATE_PER_SECOND:-5}
+    depends_on:
+      worker-1:
+        condition: service_healthy
+      worker-2:
+        condition: service_healthy
+    restart: unless-stopped
+    mem_limit: 160m
+
+volumes:
+  mt-models:
+
