@@ -54,6 +54,8 @@ try {
 
 if (-not $SkipPackage) {
     & (Join-Path $Root 'scripts\package-windows.ps1') -SkipBuild -IncludeModels -IncludeRuntime
+    & (Join-Path $Root 'scripts\install-shortcut.ps1') -AppDir (Join-Path $Root 'dist\DictPortable')
 }
-Write-Host "`n安装完成。双击运行即可：" -ForegroundColor Green
-Write-Host "  $(Join-Path $Root 'dist\DictPortable\dict.exe')"
+Write-Host "`n安装完成。推荐桌面快捷方式或双击客户端：" -ForegroundColor Green
+Write-Host "  $(Join-Path $Root 'dist\DictPortable\DictClient.exe')"
+Write-Host "  关闭客户端窗口即自动停止全部后台服务。"

@@ -4,7 +4,7 @@
 
 - **语言方向**：日语 → 中文直译、英语 → 中文直译（不是先翻成英文再中转）。
 - **无大模型、无云端审核 API**：使用传统的神经机器翻译（NMT）编码器-解码器模型，经 CTranslate2 `int8` 量化在 CPU 本地运行。模型权重在磁盘，推理时加载进内存，输入文本不离开运行机器。
-- **桌面端不开终端**：内嵌 Web UI 编译进单个 `dict.exe`，Windows 发行构建使用 GUI 子系统（双击后自动打开浏览器，不弹黑色终端窗口），页面右上角可一键退出全部后台服务。
+- **桌面客户端、不开终端**：桌面快捷方式指向轻量 `DictClient.exe`，打开无地址栏的独立应用窗口并配专属图标；**关闭客户端窗口即自动停止 Go 与 Python 推理服务**。底层服务仍是单文件 `dict.exe`，也可用于纯 HTTP 服务端部署。
 - **服务端多人使用**：同一个 Go 二进制作为无状态 HTTP 网关，支持远程推理 Worker 池路由、API Key 鉴权、按 IP 限流、并发上限、文本长度上限、超时与微批推理。
 - **不依赖 cgo / gcc**：Go 侧全部使用标准库；CTranslate2 原生推理放在独立的 Python 3.12 常驻 Worker 中，通过本地回环 HTTP 或内网 HTTP 通信。
 
@@ -12,7 +12,21 @@
 
 ## 1. 架构
 
-### 本地桌面模式（默认）
+### 桌面客户端模式（推荐，关窗即退出）
+
+桌面快捷方式指向的是 `DictClient.exe`（一个极小的 C# WinExe 宿主，使用 Windows 自带 .NET Framework 编译，无需第三方框架），而不是裸后台服务：
+
+1. 客户端拉起 `dict.exe`（`-open-browser=false`）作为受管子进程，并在系统 **Job Object**（`KILL_ON_JOB_CLOSE`）中挂起后再启动它，确保 Python 推理子进程也属于该 Job。
+2. 后端健康后，客户端用本机 Edge 的 `--app=` Web App 模式打开一个没有地址栏/标签栏的独立窗口（使用专属 profile，图标为内嵌 favicon，不与日常浏览器标签混在一起）。客户端按 `EnumWindows` 找到属于该专属 profile 的真实窗口句柄（HWND），不会把 Chromium 的临时启动器退出误判成关窗。
+3. 用户点窗口 **X**、按 **Alt+F4** 或直接点网页里的 **“退出服务”**：
+   - 关窗 / Alt+F4：客户端检测到窗口销毁，请求 `/api/v1/local/shutdown` 让 Go 优雅关闭 Python Worker，然后回收剩余子进程并退出；
+   - 网页“退出服务”：Go 关闭后客户端检测到后端退出，随之关闭应用窗口并退出。
+4. 即使客户端宿主被强制结束（如任务管理器结束进程），Windows 关闭 Job 句柄也会杀掉整个服务 Job，**不会留下后台 Go 或 Python 推理进程**；若专属浏览器窗口有残留，下次启动客户端时会按专属 profile 自动清理。
+5. 再次双击快捷方式如果客户端已运行，只会把已有窗口提到前台，不会重复起服务。
+
+如果只想跑纯 HTTP 服务端（不接桌面窗口），仍直接运行 `dict.exe` 或使用 Docker 部署。
+
+### 纯后台 HTTP 模式（系统浏览器标签页）
 
 ```text
 浏览器 Web UI（HTML/CSS/JS 已内嵌到 exe）
@@ -58,13 +72,21 @@ CTranslate2 官方维护稳定的 C++ 库与 Python 绑定，但没有官方 Go 
 
 ## 2. 本地立即可用（本机已生成便携包）
 
-如果你是在当前交付机器上拿到项目，直接双击（或将 `dist/dict-windows-x64-portable.zip` 解压到任意目录后双击）：
+如果你是在当前交付机器上拿到项目，直接双击桌面 **Dict 离线翻译** 快捷方式，或者运行：
 
 ```text
-dist/DictPortable/dict.exe
+dist/DictPortable/DictClient.exe
 ```
 
-便携包已包含 `models/`（日/中两个模型）和 `runtime/python/`（已安装依赖的 Python 3.12），无需联网或安装 Python。启动后自动打开默认浏览器；不使用时点击网页右上角 **退出服务**，Go 与 Python 后台进程都会安全退出。
+它会打开独立客户端窗口，**关闭窗口即自动停止 Go 和 Python 全部后台服务**，不弹终端。旧的 `dict.exe` 仍可用于纯后台 HTTP 服务（网页手动点“退出服务”或 Ctrl+C 结束）。
+
+便携包已包含 `models/`、`runtime/python/`、`DictClient.exe` 和 `dict.ico`，无需联网或安装 Python。
+
+如需重新生成桌面快捷方式：
+
+```powershell
+pwsh -ExecutionPolicy Bypass -File scripts/install-shortcut.ps1
+```
 
 > 若只想开发调试，也可执行 `go run ./cmd/dict`（这种终端运行方式仅用于开发，不是面向用户的最终形态）。
 
@@ -249,6 +271,8 @@ go vet ./...
 ## 9. 目录结构
 
 ```text
+client/DictClient.cs      桌面客户端宿主：窗口句柄监控、Job Object 生命周期绑定、单实例互斥
+assets/dict.ico           多尺寸应用图标（由 scripts/generate-icon.ps1 生成）
 cmd/dict/                 Go 入口、参数与环境变量、进程生命周期
 internal/core/            请求校验、假名优先语言识别、按句/段落切分、并发调度
 internal/engine/          推理引擎接口与 HTTP Worker 池客户端
