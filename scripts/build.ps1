@@ -21,6 +21,9 @@ New-Item -ItemType Directory -Force -Path $dist | Out-Null
 $sources = @(
     'src\Program.cs',
     'src\MainForm.cs',
+    'src\History\TranslationRecord.cs',
+    'src\History\TranslationHistoryStore.cs',
+    'src\History\HistoryForm.cs',
     'src\Translation\ITranslator.cs',
     'src\Translation\YoudaoWebTranslator.cs'
 ) | ForEach-Object { Join-Path $root $_ }

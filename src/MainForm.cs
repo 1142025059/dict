@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Dict.History;
 using Dict.Translation;
 
 namespace Dict
@@ -24,10 +25,12 @@ namespace Dict
         private readonly Color _borderColor = Color.FromArgb(211, 219, 233);
 
         private readonly ITranslator _translator;
+        private readonly TranslationHistoryStore _historyStore;
         private TextBox _inputBox;
         private TextBox _outputBox;
         private ComboBox _sourceBox;
         private Button _translateButton;
+        private Button _historyButton;
         private Button _copyButton;
         private Button _clearButton;
         private Label _statusLabel;
@@ -47,6 +50,7 @@ namespace Dict
         public MainForm()
         {
             _translator = new YoudaoWebTranslator();
+            _historyStore = new TranslationHistoryStore();
             BuildUi();
             CreateTrayIcon();
             Shown += OnFormShown;
@@ -237,6 +241,9 @@ namespace Dict
             _translateButton = CreateButton("翻译", true, 104);
             _translateButton.Click += async delegate { await RunTranslationAsync(); };
 
+            _historyButton = CreateButton("历史记录", false, 92);
+            _historyButton.Click += delegate { OpenHistory(); };
+
             _copyButton = CreateButton("复制译文", false, 92);
             _copyButton.Click += delegate { CopyOutput(); };
 
@@ -244,6 +251,7 @@ namespace Dict
             _clearButton.Click += delegate { ClearAll(); };
 
             actions.Controls.Add(_translateButton);
+            actions.Controls.Add(_historyButton);
             actions.Controls.Add(_copyButton);
             actions.Controls.Add(_clearButton);
 
@@ -494,6 +502,7 @@ namespace Dict
 
             _busy = true;
             _translateButton.Enabled = false;
+            _historyButton.Enabled = false;
             _translateButton.Text = "翻译中…";
             Cursor = Cursors.WaitCursor;
             _outputBox.Clear();
@@ -513,9 +522,15 @@ namespace Dict
                 }
 
                 string result = await _translator.TranslateAsync(text, source);
-                _outputBox.Text = result;
                 watch.Stop();
-                SetStatus("完成 · " + watch.ElapsedMilliseconds + " ms · " + _translator.ProviderName, false);
+                _outputBox.Text = result;
+                bool historySaved = TrySaveHistory(text, source, result, watch.ElapsedMilliseconds);
+                string status = "完成 · " + watch.ElapsedMilliseconds + " ms · " + _translator.ProviderName;
+                if (!historySaved)
+                {
+                    status += " · 历史保存失败";
+                }
+                SetStatus(status, !historySaved);
             }
             catch (Exception ex)
             {
@@ -527,9 +542,45 @@ namespace Dict
             {
                 _busy = false;
                 _translateButton.Enabled = true;
+                _historyButton.Enabled = true;
                 _translateButton.Text = "翻译";
                 Cursor = Cursors.Default;
             }
+        }
+
+        private bool TrySaveHistory(string sourceText, string sourceLanguage, string targetText, long elapsedMs)
+        {
+            try
+            {
+                TranslationRecord record = new TranslationRecord();
+                record.Id = Guid.NewGuid().ToString("N");
+                record.CreatedAtUtcTicks = DateTime.UtcNow.Ticks;
+                record.SourceLanguage = sourceLanguage;
+                record.TargetLanguage = "zh-CHS";
+                record.SourceText = sourceText ?? string.Empty;
+                record.TargetText = targetText ?? string.Empty;
+                record.ElapsedMs = elapsedMs;
+                _historyStore.Add(record);
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private void OpenHistory()
+        {
+            if (_busy)
+            {
+                SetStatus("正在翻译，请稍候…", false);
+                return;
+            }
+            using (HistoryForm form = new HistoryForm(_historyStore, Icon))
+            {
+                form.ShowDialog(this);
+            }
+            _inputBox.Focus();
         }
 
         private void CopyOutput()

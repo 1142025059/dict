@@ -15,6 +15,7 @@
 - 全局快捷键 `Ctrl + Alt + T` 呼出并聚焦输入框
 - 窗口内 `Ctrl + Enter` 快速翻译
 - 一键复制译文，托盘右键可直接“翻译剪贴板内容”
+- 自动保存本地翻译历史，可查看历史记录、占用磁盘大小，并按“最早的 N 条”清理或清空
 - 关闭主窗口即完全退出进程，不常驻后台
 - 代码中已抽离 `ITranslator` 接口，方便后续接入其他翻译服务
 
@@ -23,7 +24,10 @@
 1. 双击桌面的 **Dict 翻译** 快捷方式（或运行 `dist\Dict.exe`）。
 2. 输入或粘贴日文 / 英文，按 `Ctrl + Enter` 或点击“翻译”。
 3. 点击“复制译文”复制结果。
-4. 关闭窗口即完全退出；`Ctrl + Alt + T` 可在任意窗口呼出。
+4. 点击“历史记录”可查看已保存的翻译记录和磁盘占用，选择“清理最早 N 条”“删除选中”或“清空全部”。
+5. 关闭窗口即完全退出；`Ctrl + Alt + T` 可在任意窗口呼出。
+
+历史记录默认保存在 `%LocalAppData%\DictTranslation\history.json`，仅保存在本机；历史窗口顶部会显示当前条数、占用磁盘大小和完整文件路径。
 
 ## 构建
 
@@ -76,6 +80,10 @@ dict/
 │  ├─ Program.cs                # 入口、单实例
 │  ├─ MainForm.cs               # WinForms 界面、热键、托盘
 │  ├─ app.manifest              # DPI 与系统兼容性清单
+│  ├─ History/
+│  │  ├─ TranslationRecord.cs   # 历史记录数据模型
+│  │  ├─ TranslationHistoryStore.cs # 本地历史读写、清理与磁盘大小
+│  │  └─ HistoryForm.cs         # 历史记录查看与清理窗口
 │  └─ Translation/
 │     ├─ ITranslator.cs         # 翻译适配接口
 │     └─ YoudaoWebTranslator.cs # 有道网页接口适配器
